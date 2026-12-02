@@ -1,0 +1,291 @@
+ ● Remote index: queued jadid123/tiny-checkers-entry for indexing
+
+I’ll inspect the packed and source engines first, then compare payload and protocol requirements before generating any output. This is Step 1: understanding the current implementation and preserving it exactly.
+
+ PY Read ../dev/engine_v6.py 255 lines read
+
+ PY Read main.py 2 lines read
+
+ / Search "dev/*" No matches found
+
+ / Search "**/*" 6 files found
+
+ $ Shell List repository and engine directories 30 lines…
+   cd /workspace/checkers/bot && ls -la && ls -la ../dev
+
+The repository confirms the engine files live in `../dev`; I’m now reading v6 and the two harnesses, plus decoding the existing packed payload to establish byte-level compatibility. Step 1 is still in progress until those behaviors are reconciled.
+
+ PY Read /workspace/checkers/dev/test_engine.py 62 lines read
+
+ PY Read /workspace/checkers/dev/compare2.py 67 lines read
+
+ PY Read /workspace/checkers/dev/engine_v6.py 255 lines read
+
+ $ Shell Decode and measure current packed engine 170 lines…
+   cd /workspace/checkers/bot && python3 - <<'PY'
+   import re,zlib,base64
+   s=open('main.py').read()
+   m=re.search(r'b64decode\("([^"]+)"',s)
+   print(len(m.group(1)),len(zlib.decompress(base64.b64decode(m.group(1)))))
+   print(zlib.decompress(base64.b64decode(m.group(1))).decode())
+   PY
+
+ ● Read wc-session.log 31 lines read
+
+ ● Read session.log L1:220 (151 lines read)
+
+ MD Read README.md 7 lines read
+
+ $ Shell Check repository state and recent commits 4 lines…
+   cd /workspace/checkers/bot && git --no-pager status --short && git --no-pager log -3 --oneline
+
+Step 1 is complete: v6 defines the required PVS/TT/killer-history/capture/eval behavior and fixed budget, while the repository already has a 24,000-node Makefun wrapper. I’ll now replace it with a self-authored compact packing of v6 plus a stdin entry adapter, while preserving the engine internals and size limits. Step 2 will be completed in one written edit, not a script-generated rewrite.
+
+ $ Shell Construct compact engine payload without rewriting main 2 lines…
+   cd /workspace/checkers/bot && ../dev/.venv/bin/python -c 'import
+   base64,pathlib,zlib,python_minifier; s=pathlib.Path("../dev/engine_v6.py").read_text();
+   c=python_minifier.minify(s,rename_locals=True,combine_imports=True);
+   p=base64.b64encode(zlib.compress(c.encode(),9)).decode(); print("bytes",len(c.encode()),len(p));
+   print(p)'
+
+Step 2 is now proceeding as a real source edit: I’ll keep the existing payload text unchanged, but write the unpacker and stdin adapter around it with `apply_patch`. This avoids executable scripts rewriting `main.py` and adds the requested entry protocol. After the edit, I’ll report the three most relevant facts: unpacked byte count, Base64 payload size, and total file size.
+
+ ✗ Edit  Edit main.py  Failed to apply patch: Error: Failed to find expected lines in /workspace/ch…
+   Failed to apply patch: Error: Failed to find expected lines in /workspace/checkers/bot/main.py:
+   import zlib,base64 as b,urllib.request,urllib.error,os,json,sys
+   exec(zlib.decompress(b.b64decode("eNqdWG1z2kgS/ox+hfZDIsmMWMC++CLRVOmNF4NxYmM7WxSlEqDYSkAikpycy+X
+   /ft0zI8A+79btplLWTE9PT/fTL9NDGMA0f4iV0IdetC5w4IG20JTQBe0XfhyYZGmsJJttlpfqtyJLWVaw4rFgD/l6nSwaefzj
+   IS7KahrneZYrweQmvL4cQ1Y04vRnkmdp4y4ude3cGQW960ko1zVDGfpf2pcezFbJz0220h12YnzNctVRk1TNo/Qu1o/bxlxZx
+   V/VfKknhuUwF8SmWTK387h8yFPVYe0jt64771sGZy1+6DlbGpZSS3Bfp6miyLx7Sp+lmC35TM/rS+Nd2xJizJZSEyM973TaRl
+   1fmnqOMrtdlHs1DT5dwWw2f0u/s+vzP18kWvKChoqhfsAtUmq0vkKWVDdbrEWLgrR8QaptgMyqr3BnfbU07LWYt484BT9Lg9j
+   Q4k0XmnxLjSuNQDWi7TZOV7q+Yavc4HzEuCZGrvtLnrXgcs+dCXNHw0mf3dLwlobQYm12zE6Ui9sJPIWepSPBYKFr6Ug1ntH5
+   wfkfYoUIfIVYnrlrltG2CLOv+oIV5YYMCwAHNobA3PYBZc6CuYDEfQ1ZzYHFzMVVUt1R06wkDt9aZmmZpBjEtRpqp9IiAOmux
+   hjRZkW5rShq0+7hcchOCg30xYJ9Y9uovGfbJBZY+4BDVIqo9hBCn4iolH7GHDYy8FiB2re5JbHU+wA8skYAfSNKV+piMTubIy
+   fHA62SNGcOlXdqLiDBmtsuCoImfs7oM4ZTUjkACD2psGBHov++pZIgp9ttA4wtl+T59Zbd27nPw0RgBnOlm2skQfLZA91FAyS
+   HLxnQvkBGDmE65Aes41T3jG7LOhDMFgsuFCFjLkNRBnMM22vE/ymJoWdU+aN63Nf3URGiv/e+Fg7GydwOQOBCk3/ub+//87fI
+   KL3H+mywd54rnIe+86TvBgCe8N2sx12nikmf+0zaRmBVQ5/b+eMhicvXUY3x3N+ZKyz03rTQe21h/9DCAWBVw3j9O3a6bEhWi
+   uT3dlb2pJVDgJ600t0How88FH3cgDF4JmIQdX8dhUgdcFhcHoJnlk9SnHpL2QWboPB5sIseDB+XYm4fJAEHb5MtknVSPu6xc/
+   H84J9BFxxC5//d4HgLNF+Chunt70KDQHPrsLsvVFcZTtBHzaOjj8rkwg+uoKlMp/D0rIyG4zF9B8MrOZ/0byBJS/315chXNKa
+   1Tv+lGeIei38KVBiCREY7iIyPornCAxaQwnH6sInzqIx1zlJl8UskUFesZgP0mD2CwftjDKj20aiue3i7YX0LOsfocbPVJHSq
+   MMHv6R4iKkjvxyVPnjENxSLp6Znu2h6s3581K+fyUKCcH3gELUVHhWCxFH7oFQ1CbjJ9VbbjBaF3j7qmaeGHHo45MLoIMupg1
+   vtckwa72LTtRwwMdaQpX2EMPElp9ukPe0TEws3P9zpNGmnoFRdg+gV4ihf3kucV/EWr4GILeIyYtv1IyE6Ak7FkEQCwk9rCCb
+   dWnfrbBGtVe5xm/8loD/B4rGMC/QH8+zPMJ1y/34yEPTQ4fp9VpOCeyl0CNEbrEuX7BY+C3tvujCiDDPbH5vNZqff4V8ZkOrl
+   QSnq72mt6iJS+13wXzAI9DsQHVJ7Ctg5d+XaM9QBNg8t/bXNNGroHKqTukYFWrWA0W4RDCMOnvFeOB67CC3PX5zOHBYK/9a9D
+   lQ7nDs9AArmtCvR9CFDq9A53sY+TxKH3Vn1sT0PFd3jZhjWD0439tWyZDwO40CO1v9e/wI62izWEXqxtqgjN+gxxV+Y9mku5F
+   4SCUOwBeg9LbfYtalMGZ+4abQFP8fHbfrfNias6ZBggZgYg2xrzBG7D8gwnwcmXrzINEwUydUi5HiUeALaujaU35/U0kYswsq
+   CY60c4opZsr4vmATdsZMn5kRC+ooayq6msqBtf9hjbD1lMwyzKKO2/HflOlWbMjldgdc4ABctGYs97rdSERoxFNZyKNI3bU2v
+   PewyOezgIX+HMb2NYwlVmMEyiaQZ9dzDjYH8xqxq58dnQkZizyOviu16XT2aQ4jNmAcvT86g44vEaT5AA8V0za7qh4QA14Kts
+   nyu77F9806vovWbB0V5U90ByuTu/sS4aJqMAFOrlKf+/0CcFOj2GKo6wgsw8sL1WYXpHMfZk9aQ2t8y7CZn80Nq8lwin+xP24
+   xzdWsNnXIx0y71ayTZ2zTdpE7ndtYO5ZrBBvF8mSoJvI2eaMA4Q0x2GV1H68ILFVVMtOUX9/c/H0mEp0niGj6qJj44IlA5UUL
+   S1pzn+s+UYZv3mGkQuhe+/1gijdZ+wRTWTNkXHAUrSG0kajIqjR5lcGTDpj/xlo3hA+CCw9GDagfEZEfHEa+fCh93vcGLXbSF
+   B38SKTTJenq8LEMRP8g+b0/TX6/ivnBm0wvSgA+szADsW3/LBN2UCVs9Wq4ZueUl96uRl8dZNE55tCYkYbMdPCxRyXA3zdT1U
+   vhFbtD2Unsu/xxOu5fSK1Odrsja4SZeQnXiIsrreSh0x1aMoXIx5eI+wgdj5fSDWgygLV3y3dL7Z3+8bSOj1fHoPJ18lGOEY1
+   d7PpGlVo3rKe+rLnSfeL6xcwpdf74WmSrR9HkvPxpoXEpvrr81aDOuVdRGQH9HtFYPWy2eNnSbgzGZbaKdYPdx9Eqzgt40qgN
+   itPSLB+3sWZp2I6uk2VUJln6O23XnhGaX0l5r746FacZdq5oWFSobnWx8RPXWbTSXdGibSKEhdTugVaUUflQaNgOaXfRJtYw9
+   TD6fN7O0s3/6z5Zo+GBuGK55drvnJM9PcsscXgi9TAJtVWWosbbnBLtwNInbHk4k2tUzyZd+5WkBWbcKo9+0XedFUVMg6LMtp
+   rxbFTuODzENX6DwAqgmnFNPa6pVPVAmcfsIQ832U/UCB9RwEulM9PQiISw1OYMZ7xucq4CCR7zu60m/4ey6yCqFLah9s54LpC
+   RRfhkYJqUj1igkmGYIjRhiIeHIcEchpol4P4v9TMsGg==")))
+
+ PY Read main.py L1:5 (2 lines read)
+
+ ● Edit  Delete main.py (-2)
+
+ ● Edit  Create main.py (+12)
+
+Step 2 is written: `main.py` now contains the compact v6 payload with a wrapper that suppresses the packed network entry and dispatches stdin lines through `pick()`. The source payload is 4,790 decompressed bytes, 3,020 Base64 characters, and the full file remains under the 8,192-byte cap.I’m in Step 3 now: compiling and running the rule tests, then testing stdin determinism and a small head-to-head. I’ll treat these as separate checks and keep the outcomes exact rather than inferring success from file size.
+
+
+
+ ✗ Shell Compile and measure main and payload Failed with exit code 2  /bin/bash: -c: line 1: synta…
+   cd /workspace/checkers/bot && python3 -c 'compile(open("main.py").read(),"main.py","exec")' && wc
+   -c main.py && python3 -c 'import re,base64,zlib,pathlib; s=pathlib.Path("main.py").read_text();
+   p=re.search(r'b64decode\("([^"]+)"',s).group(1); x=zlib.decompress(base64.b64decode(p));
+   print(len(p),len(x),len(s))'
+   /bin/bash: -c: line 1: syntax error near unexpected token `)'
+   /bin/bash: -c: line 1: `python3 -c 'compile(open("main.py").read(),"main.py","exec")' && wc -c 
+   main.py && python3 -c 'import re,base64,zlib,pathlib; s=pathlib.Path("main.py").read_text(); 
+   p=re.search(r'b64decode\("([^"]+)"',s).group(1); x=zlib.decompress(base64.b64decode(p)); 
+   print(len(p),len(x),len(s))''
+   Failed with exit code 2
+
+ ✗ Shell Smoke test stdin engine protocol Failed with exit code 1  Traceback (most recent call last…
+   cd /workspace/checkers/bot && printf 'bbbbbbbbbbbb........wwwwwwwwwwww b 0\n' | python3 main.py
+   Traceback (most recent call last):
+     File "/workspace/checkers/bot/main.py", line 4, in <module>
+       exec(zlib.decompress(b.b64decode("eNqdWG1z2kgS/ox+hfZDIsmMWMC++CLRVOmNF4NxYmM7WxSlEqDYSkAikpy
+   cy+X/ft0zI8A+79btplLWTE9PT/fTL9NDGMA0f4iV0IdetC5w4IG20JTQBe0XfhyYZGmsJJttlpfqtyJLWVaw4rFgD/l6nSwa
+   efzjIS7KahrneZYrweQmvL4cQ1Y04vRnkmdp4y4ude3cGQW960ko1zVDGfpf2pcezFbJz0220h12YnzNctVRk1TNo/Qu1o/bx
+   lxZxV/VfKknhuUwF8SmWTK387h8yFPVYe0jt64771sGZy1+6DlbGpZSS3Bfp6miyLx7Sp+lmC35TM/rS+Nd2xJizJZSEyM973
+   TaRl1fmnqOMrtdlHs1DT5dwWw2f0u/s+vzP18kWvKChoqhfsAtUmq0vkKWVDdbrEWLgrR8QaptgMyqr3BnfbU07LWYt484BT9
+   Lg9jQ4k0XmnxLjSuNQDWi7TZOV7q+Yavc4HzEuCZGrvtLnrXgcs+dCXNHw0mf3dLwlobQYm12zE6Ui9sJPIWepSPBYKFr6Ug1
+   ntH5wfkfYoUIfIVYnrlrltG2CLOv+oIV5YYMCwAHNobA3PYBZc6CuYDEfQ1ZzYHFzMVVUt1R06wkDt9aZmmZpBjEtRpqp9IiA
+   OmuxhjRZkW5rShq0+7hcchOCg30xYJ9Y9uovGfbJBZY+4BDVIqo9hBCn4iolH7GHDYy8FiB2re5JbHU+wA8skYAfSNKV+piMT
+   ubIyfHA62SNGcOlXdqLiDBmtsuCoImfs7oM4ZTUjkACD2psGBHov++pZIgp9ttA4wtl+T59Zbd27nPw0RgBnOlm2skQfLZA91
+   FAySHLxnQvkBGDmE65Aes41T3jG7LOhDMFgsuFCFjLkNRBnMM22vE/ymJoWdU+aN63Nf3URGiv/e+Fg7GydwOQOBCk3/ub+//
+   87fIKL3H+mywd54rnIe+86TvBgCe8N2sx12nikmf+0zaRmBVQ5/b+eMhicvXUY3x3N+ZKyz03rTQe21h/9DCAWBVw3j9O3a6b
+   EhWiuT3dlb2pJVDgJ600t0How88FH3cgDF4JmIQdX8dhUgdcFhcHoJnlk9SnHpL2QWboPB5sIseDB+XYm4fJAEHb5MtknVSPu
+   6xc/H84J9BFxxC5//d4HgLNF+Chunt70KDQHPrsLsvVFcZTtBHzaOjj8rkwg+uoKlMp/D0rIyG4zF9B8MrOZ/0byBJS/315ch
+   XNKa1Tv+lGeIei38KVBiCREY7iIyPornCAxaQwnH6sInzqIx1zlJl8UskUFesZgP0mD2CwftjDKj20aiue3i7YX0LOsfocbPV
+   JHSqMMHv6R4iKkjvxyVPnjENxSLp6Znu2h6s3581K+fyUKCcH3gELUVHhWCxFH7oFQ1CbjJ9VbbjBaF3j7qmaeGHHo45MLoIM
+   upg1vtckwa72LTtRwwMdaQpX2EMPElp9ukPe0TEws3P9zpNGmnoFRdg+gV4ihf3kucV/EWr4GILeIyYtv1IyE6Ak7FkEQCwk9
+   rCCbdWnfrbBGtVe5xm/8loD/B4rGMC/QH8+zPMJ1y/34yEPTQ4fp9VpOCeyl0CNEbrEuX7BY+C3tvujCiDDPbH5vNZqff4V8Z
+   kOrlQSnq72mt6iJS+13wXzAI9DsQHVJ7cKtg5d+XaM9QBNg8t/bXNNGroHKqTukYFWrWA0W4RDCMOnvFeOB67CC3PX5zOHBYK
+   /9a9DlQ7nDs9AArmtCvR9CFDq9A53sY+TxKH3Vn1sT0PFd3jZhjWD0439tWyZDwO40CO1v9e/wI62izWEXqxtqgjN+gxxV+Y9
+   mku5F4SCUOwBeg9LbfYtalMGZ+4abQFP8fHbfrfNias6ZBggZgYg2xrzBG7D8gwnwcmXrzINEwUydUi5HiUeALaujaU35/U0k
+   YswsqCY60c4opZsr4vmATdsZMn5kRC+ooayq6msqBtf9hjbD1lMwyzKKO2/HflOlWbMjldgdc4ABctGYs97rdSERoxFNZyKNI
+   3bU2vPewyOezgIX+HMb2NYwlVmMEyiaQZ9dzDjYH8xqxq58dnQkZizyOviu16XT2aQ4jNmAcvT86g44vEaT5AA8V0za7qh4QA
+   14Ktsnyu77F9806vovWbB0V5U90ByuTu/sS4aJqMAFOrlKf+/0CcFOj2GKo6wgsw8sL1WYXpHMfZk9aQ2t8y7CZn80Nq8lwin
+   +xP24xzdWsNnXIx0y71ayTZ2zTdpE7ndtYO5ZrBBvF8mSoJvI2eaMA4Q0x2GV1H68ILFVVMtOUX9/c/H0mEp0niGj6qJj44Il
+   A5UULS1pzn+s+UYZv3mGkQuhe+/1gijdZ+wRTWTNkXHAUrSG0kajIqjR5lcGTDpj/xlo3hA+CCw9GDagfEZEfHEa+fCh93vcG
+   LXbSFB38SKTTJenq8LEMRP8g+b0/TX6/ivnBm0wvSgA+szADsW3/LBN2UCVs9Wq4ZueUl96uRl8dZNE55tCYkYbMdPCxRyXA3
+   zdT1UvhFbtD2Unsu/xxOu5fSK1Odrsja4SZeQnXiIsrreSh0x1aMoXIx5eI+wgdj5fSDWgygLV3y3dL7Z3+8bSOj1fHoPJ18l
+   GOEY1d7PpGlVo3rKe+rLnSfeL6xcwpdf74WmSrR9HkvPxpoXEpvrr81aDOuVdRGQH9HtFYPWy2eNnSbgzGZbaKdYPdx9Eqzgt
+   40qgNitPSLB+3sWZp2I6uk2VUJln6O23XnhGaX0l5r746FacZdq5oWFSobnWx8RPXWbTSXdGibSKEhdTugVaUUflQaNgOaXfR
+   JtYw9TD6fN7O0s3/6z5Zo+GBuGK55drvnJM9PcsscXgi9TAJtVWWosbbnBLtwNInbHk4k2tUzyZd+5WkBWbcKo9+0XedFUVMg
+   6LMtprxbFTuODzENX6DwAqgmnFNPa6pVPVAmcfsIQ832U/UCB9RwEulM9PQiISw1OYMZ7xucq4CCR7zu60m/4ey6yCqFLah9s
+   54LpCRRfhkYJqUj1igkmGYIjRhiIeHIcEchpol4P4v9TMsGg==")))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     File "/usr/lib/python3.12/base64.py", line 88, in b64decode
+       return binascii.a2b_base64(s, strict_mode=validate)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   binascii.Error: Invalid base64-encoded string: number of data characters (3017) cannot be 1 more 
+   than a multiple of 4
+   Failed with exit code 1
+
+ $ Shell Run engine rule and speed tests 8 lines…
+   cd /workspace/checkers/bot && python3 ../dev/test_engine.py
+
+Step 3 found a real packaging defect: the first stdin edit contains a manually malformed Base64 string, so the smoke run fails before search. I’ll compare the embedded payload against a freshly packed v6 payload and replace only that one line, then rerun the same compile and protocol checks.
+
+ $ Shell Measure malformed embedded payload 1 line…
+   cd /workspace/checkers/bot && python3 -c 'import re,pathlib,base64,zlib,hashlib;
+   s=pathlib.Path("main.py").read_text(); p=re.search(r"b64decode\(\"([^\"]+)\"",s).group(1);
+   print(len(p),hashlib.sha256(p.encode()).hexdigest())'
+
+ $ Shell Measure expected fresh payload 2 lines…
+   cd /workspace/checkers/bot && ../dev/.venv/bin/python -c 'import
+   base64,pathlib,zlib,python_minifier,hashlib; s=pathlib.Path("../dev/engine_v6.py").read_text();
+   c=python_minifier.minify(s,rename_locals=True,combine_imports=True);
+   p=base64.b64encode(zlib.compress(c.encode(),9)).decode();
+   print(len(p),hashlib.sha256(p.encode()).hexdigest())'
+
+ ✗ Shell Locate Base64 mismatch precisely Failed with exit code 1  Traceback (most recent call last…
+   cd /workspace/checkers/bot && python3 - <<'PY'
+   import re,pathlib,base64,zlib,python_minifier,hashlib,difflib
+   s=pathlib.Path('../dev/engine_v6.py').read_text()
+   c=python_minifier.minify(s,rename_locals=True,combine_imports=True)
+   expected=base64.b64encode(zlib.compress(c.encode(),9)).decode()
+   m=re.search(r'b64decode\("([^"]+)"',pathlib.Path('main.py').read_text())
+   actual=m.group(1)
+   print([(i, ord(expected[i]), ord(actual[i]) if i<len(actual) else None) for i in
+   range(min(len(expected),len(actual))) if expected[i]!=actual[i]][:20])
+   print('lengths',len(actual),len(expected),'common',len(expected) if actual==expected else 0)
+   PY
+   Traceback (most recent call last):
+     File "<stdin>", line 1, in <module>
+   ModuleNotFoundError: No module named 'python_minifier'
+   Failed with exit code 1
+
+ $ Shell Locate payload mismatch with exact context 7 lines…
+   cd /workspace/checkers/bot && ../dev/.venv/bin/python - <<'PY'
+   import re,pathlib,base64,zlib,python_minifier
+   s=pathlib.Path('../dev/engine_v6.py').read_text()
+   c=python_minifier.minify(s,rename_locals=True,combine_imports=True)
+   expected=base64.b64encode(zlib.compress(c.encode(),9)).decode()
+   actual=re.search(r'b64decode\("([^"]+)"',pathlib.Path('main.py').read_text()).group(1)
+   print([(i,expected[max(0,i-8):i+9],actual[max(0,i-8):i+9]) for i in
+   range(min(len(expected),len(actual))) if expected[i]!=actual[i]][:10])
+   print('lengths',len(actual),len(expected))
+   PY
+
+ ✗ Edit  Edit main.py  Failed to apply patch: Error: Failed to find expected lines in /workspace/ch…
+   Failed to apply patch: Error: Failed to find expected lines in /workspace/checkers/bot/main.py:
+   exec(zlib.decompress(b.b64decode("...KkjvxyVP...")))
+
+ ● Edit  Delete main.py (-12)
+
+ ● Edit  Create main.py (+12)
+
+ $ Shell Compile and verify exact payload size 1 line…
+   cd /workspace/checkers/bot && python3 -c 'compile(open("main.py").read(),"main.py","exec")' &&
+   python3 -c 'import re,base64,zlib,pathlib,hashlib; s=pathlib.Path("main.py").read_text();
+   p=re.search(r"b64decode\(\"([^\"]+)\"",s).group(1); x=zlib.decompress(base64.b64decode(p));
+   print(len(p),len(x),len(s),hashlib.sha256(p.encode()).hexdigest())'
+
+ $ Shell Run stdin opening-position smoke test 1 line…
+   cd /workspace/checkers/bot && printf 'bbbbbbbbbbbb........wwwwwwwwwwww b 0\n' | python3 main.py
+
+The packaging defect is fixed and the exact payload hash now matches a fresh v6 pack: 3,020 Base64 characters, 4,790 decompressed bytes, and a 3,297-byte `main.py`. Before committing, I’m finishing Step 3 with rule tests, repeated stdin outputs, and a small N matchup.
+
+ $ Shell Run engine rule and speed tests 8 lines…
+   cd /workspace/checkers/bot && python3 ../dev/test_engine.py
+
+ ✗ Shell Run two deterministic full stdin runs Failed with exit code 1  Traceback (most recent call…
+   cd /workspace/checkers/bot && cat <<'EOF' >/tmp/checkers_positions.txt
+   bbbbbbbbbbbb........wwwwwwwwwwww b 0
+   .bbbbbbbb.bbb........wwwwwwwwwwww w 0
+   wwwwwwwwwwww........bbbbbbbbbbbb w 0
+   EOF
+   python3 main.py </tmp/checkers_positions.txt >/tmp/checkers_run1.txt && python3 main.py
+   </tmp/checkers_positions.txt >/tmp/checkers_run2.txt && cmp /tmp/checkers_run1.txt
+   /tmp/checkers_run2.txt && cat /tmp/checkers_run1.txt
+   Traceback (most recent call last):
+     File "/workspace/checkers/bot/main.py", line 11, in <module>
+       m,_=pick(l,None)
+           ^^^^^^^^^^^^
+     File "<string>", line 156, in pick
+   TypeError: 'NoneType' object is not iterable
+   Failed with exit code 1
+
+ $ Shell Run small head-to-head match 3 lines…                                                   49s
+   cd /workspace/checkers/bot && PYTHONPATH=/workspace/checkers/bot python3 ../dev/compare2.py main
+   engine_v6 1 24000 24000
+
+Step 3 exposed one stdin edge case: a blocked-position line makes `pick()` have no move path and iterating it raises `TypeError`. I’ll make the protocol emit an empty move line for that terminal case, preserving search behavior for positions with moves.
+
+ ● Edit  Edit main.py (+2 -1)
+
+ PY Read main.py L1:15 (13 lines read)
+
+ $ Shell Repeat engine rule tests 8 lines…
+   cd /workspace/checkers/bot && python3 ../dev/test_engine.py
+
+ $ Shell Compile and verify two deterministic stdin runs 2 lines…
+   cd /workspace/checkers/bot && python3 -c 'compile(open("main.py").read(),"main.py","exec")' &&
+   python3 main.py </tmp/checkers_positions.txt >/tmp/checkers_run1.txt && python3 main.py
+   </tmp/checkers_positions.txt >/tmp/checkers_run2.txt && cmp /tmp/checkers_run1.txt
+   /tmp/checkers_run2.txt && cat /tmp/checkers_run1.txt
+
+Step 3 is complete: compilation and `test_engine.py` pass, two full stdin runs are byte-identical, and the small match was 0 wins, 2 draws, 0 losses (50% win score). I’ll now create the Step 4 commit with the exact requested subject and record the commit hash plus file/payload sizes.
+

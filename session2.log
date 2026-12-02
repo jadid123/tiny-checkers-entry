@@ -1,0 +1,59 @@
+I’ll verify the committed engine and repository state, then run the rules tests and repeat the same small head-to-head twice to check deterministic results. I’ll fix any failure or size-cap issue found, then commit the verification pass.
+
+ $ Shell Inspect repository and verify size caps 36 lines…
+   pwd && git status --short --branch && git log -2 --oneline && printf '\nProject files:\n' && ls
+   -la && printf '\nTracked byte sizes:\n' && git ls-files -z | xargs -0 wc -c && printf '\nmain
+   payload and caps:\n' && python3 - <<'PY'
+   import base64, pathlib, re, zlib
+   p=pathlib.Path('main.py').read_text()
+   m=re.search(r'b64decode\("([^"]+)"\)',p)
+   assert m, 'embedded payload not found'
+   print('main.py:',len(p.encode()),'bytes; b64:',len(m.group(1)),'bytes;
+   zlib:',len(base64.b64decode(m.group(1))),'bytes')
+   print('tracked file total:',sum(pathlib.Path(f).stat().st_size for f in
+   __import__('subprocess').check_output(['git','ls-files','-z']).decode().split('\0') if f))
+   PY
+   printf '\nCurrent workspace size excluding .git: ' && du -sb --exclude=.git . | cut -f1
+
+ $ Shell Run checkers rules tests 8 lines…
+   python3 ../dev/test_engine.py
+
+Rules tests pass, and the tracked deliverables are safely within the caps (4,614 bytes total; `main.py` 3,123 bytes; encoded payload 3,020 bytes). Two pre-existing untracked session logs are present, so I’ll preserve them and keep the verification commit limited to intentional project files.
+
+ $ Shell Repeat head-to-head for determinism 3 lines…                                          1m 6s
+   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/checkers/bot python3 ../dev/compare2.py main
+   engine_dev 1 24000 24000 > /tmp/robustness-match-b.log && cat /tmp/robustness-match-b.log
+
+ $ Shell Run first deterministic head-to-head 3 lines…                                         1m 6s
+   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/checkers/bot python3 ../dev/compare2.py main
+   engine_dev 1 24000 24000 > /tmp/robustness-match-a.log && cat /tmp/robustness-match-a.log
+
+ $ Shell Confirm repeat output and record verification 26 lines…
+   cmp -s /tmp/robustness-match-a.log /tmp/robustness-match-b.log && echo 'Repeat-run logs are
+   byte-identical.' && python3 - <<'PY'
+   import base64, pathlib, re
+   text=pathlib.Path('main.py').read_text()
+   payload=re.search(r'b64decode\("([^"]+)"\)', text).group(1)
+   tracked=__import__('subprocess').check_output(['git','ls-files','-z']).decode().split('\0')
+   tracked=[pathlib.Path(p) for p in tracked if p]
+   print(f'main.py={len(text.encode())} bytes; b64 payload={len(payload)} bytes; tracked
+   tree={sum(p.stat().st_size for p in tracked)} bytes')
+   print(f'workspace excluding .git={__import__("subprocess").check_output(["du","-sb","--exclude=.g
+   it","."]).decode().split()[0]} bytes')
+   PY
+   printf '\nChanges to tracked files:\n' && git diff --stat && git status --short --branch && git
+   -c user.name='Copilot' -c user.email='223556219+Copilot@users.noreply.github.com' commit
+   --allow-empty -m 'final verification pass' -m 'Co-authored-by: Copilot
+   <223556219+Copilot@users.noreply.github.com>' && printf '\nFinal commit: ' && git rev-parse HEAD
+   && git status --short --branch
+
+Rules tests passed. Both head-to-head runs were byte-identical: 0 wins, 2 draws, 0 losses. `main.py` is 3,123 bytes; its Base64 payload is 3,020 bytes; tracked files total 4,614 bytes.
+
+Committed verification as `604a503fb29b49023d30b598f898641e096b23c2` (no code changes were needed). **The full workspace exceeds 8,192 bytes**—it is 16,512 bytes excluding `.git` because of untracked `session.log` and `session2.log`, which I left untouched.
+
+
+
+Changes    +0 -0
+AI Credits 2.12 (18m 51s)
+Tokens     ↑ 655.1k (593.1k cached, 61.9k written) • ↓ 15.0k (10.9k reasoning)
+Resume     copilot --resume=faa92b13-acc6-4c59-9e7e-4ee024c9af53
